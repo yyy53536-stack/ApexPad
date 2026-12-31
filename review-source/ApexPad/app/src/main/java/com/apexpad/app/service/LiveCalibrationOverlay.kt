@@ -205,8 +205,8 @@ class LiveCalibrationOverlay : Service() {
                 overlayOriginY = origin[1]
                 for ((btn, marker) in markerViews) {
                     val point = currentPoints[btn] ?: continue
-                    marker.x = point.xFraction * realW - overlayOriginX - dp(48) / 2f
-                    marker.y = point.yFraction * realH - overlayOriginY - dp(48) / 2f
+                    marker.x = point.xFraction * realW - overlayOriginX - dp(56) / 2f
+                    marker.y = point.yFraction * realH - overlayOriginY - dp(56) / 2f
                 }
             }
         } catch (_: Exception) {
@@ -217,7 +217,7 @@ class LiveCalibrationOverlay : Service() {
 
     private fun addMarker(btn: PadButton, savedPt: NormalizedPoint) {
         val root = rootView ?: return
-        val markerSize = dp(48)
+        val markerSize = dp(56)
         val halfMarker = markerSize / 2f
         val accent = when (btn) {
                 PadButton.A -> Color.parseColor("#10B981")
@@ -280,7 +280,7 @@ class LiveCalibrationOverlay : Service() {
 
     private fun positionMarker(view: View?, pt: NormalizedPoint) {
         view ?: return
-        val halfMarker = dp(42) / 2f
+        val halfMarker = dp(56) / 2f
         view.x = (pt.xFraction * realW) - overlayOriginX - halfMarker
         view.y = (pt.yFraction * realH) - overlayOriginY - halfMarker
     }

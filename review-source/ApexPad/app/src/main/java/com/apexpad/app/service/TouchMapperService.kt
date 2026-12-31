@@ -36,6 +36,7 @@ class TouchMapperService : AccessibilityService() {
     // handler and Compose event callbacks both run there).
     private val holds = LinkedHashMap<Int, HoldState>()
     private var gestureInFlight = false
+    private var recoveryAttempt = 0
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -153,24 +154,62 @@ class TouchMapperService : AccessibilityService() {
                     TouchDiagnostics.record(this@TouchMapperService, "GESTURE_COMPLETED strokes=$strokeCount final=${finalIds.size} activeBefore=${holds.size}")
                     finalIds.forEach { holds.remove(it) }
                     gestureInFlight = false
+                    recoveryAttempt = 0
                     if (holds.isNotEmpty()) dispatchNextBatch()
                 }
 
                 override fun onCancelled(gestureDescription: GestureDescription?) {
-                    TouchDiagnostics.record(this@TouchMapperService, "GESTURE_CANCELLED strokes=$strokeCount final=${finalIds.size} active=${holds.size}")
-                    // Android cancelled the complete multi-stroke gesture.
-                    // Do not pretend the controls are still held.
-                    holds.clear()
-                    gestureInFlight = false
+                    recoverAfterGestureFailure(finalIds, "cancelled")
                 }
             },
             handler
         )
         TouchDiagnostics.record(this, "GESTURE_DISPATCH accepted=$accepted strokes=$strokeCount final=${finalIds.size} active=${holds.size}")
         if (!accepted) {
-            holds.clear()
-            gestureInFlight = false
+            recoverAfterGestureFailure(finalIds, "rejected")
         }
+    }
+
+
+    private fun recoverAfterGestureFailure(finalIds: List<Int>, reason: String) {
+        TouchDiagnostics.record(
+            this,
+            "GESTURE_RECOVERY reason=$reason final=${finalIds.size} active=${holds.size}"
+        )
+
+        // Buttons whose physical release was already requested must not be
+        // pressed again after Android cancels the synthetic gesture.
+        finalIds.forEach { holds.remove(it) }
+
+        // Recreate the remaining held contacts as fresh DOWN strokes.
+        holds.values.forEach { state ->
+            state.stroke = null
+            state.lastX = state.x + 0.5f
+            state.lastY = state.y + 0.5f
+            state.nextX = state.x
+            state.nextY = state.y
+        }
+
+        gestureInFlight = false
+
+        if (holds.isEmpty()) {
+            recoveryAttempt = 0
+            return
+        }
+
+        val delayMs = when (recoveryAttempt.coerceAtMost(3)) {
+            0 -> 120L
+            1 -> 250L
+            2 -> 500L
+            else -> 1000L
+        }
+        recoveryAttempt = (recoveryAttempt + 1).coerceAtMost(4)
+
+        handler.postDelayed({
+            if (!gestureInFlight && holds.isNotEmpty()) {
+                dispatchNextBatch()
+            }
+        }, delayMs)
     }
 
     fun releaseAll() {
