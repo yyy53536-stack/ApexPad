@@ -12,6 +12,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Extract ApexPad project
         run: unzip -o ApexPad.zip -d extracted
+      - name: Apply reviewed Kotlin sources to the real project
+        run: |
+          if [ -d review-source/ApexPad ]; then
+            cp -a review-source/ApexPad/. extracted/ApexPad/
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
